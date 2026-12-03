@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chong chóng tre – Phiêu lưu gọi tên</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#06223a;overflow:hidden;font-family:"Trebuchet MS","Segoe UI",sans-serif;color:#fff}
+#wrap{position:fixed;inset:0;display:grid;place-items:center}canvas{background:#000}
+#prog{position:fixed;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;width:min(760px,72vw);z-index:5}
+#prog div{flex:1;height:28px;border-radius:14px;background:#0007;position:relative;overflow:hidden;font-size:13px;font-weight:700;line-height:28px;text-align:center}
+#prog i{position:absolute;inset:0 100% 0 0;background:linear-gradient(90deg,#ffd23f,#ff7a2f)}#prog span{position:relative;text-shadow:0 1px 2px #000}
+#left{position:fixed;top:8px;left:12px;z-index:5;font-weight:800;font-size:18px;background:#0007;padding:4px 14px;border-radius:14px}
+#bar{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:6px;justify-content:center;z-index:5;transition:opacity .5s;max-width:98vw}
+#bar.idle{opacity:0}
+button,label.b{font:700 14px "Trebuchet MS","Segoe UI",sans-serif;border:0;border-radius:12px;padding:9px 14px;background:#ffd23f;color:#3a2200;cursor:pointer;box-shadow:0 3px 0 #b8861a}
+button:hover,label.b:hover{filter:brightness(1.08)}button:active{transform:translateY(2px);box-shadow:none}
+button:disabled{opacity:.4;cursor:default}button.red{background:#ff6b5e;color:#fff;box-shadow:0 3px 0 #a52f25}button.blue{background:#3fc1ff;color:#032a44;box-shadow:0 3px 0 #1c7aa8}
+button.on{background:#7be06a;box-shadow:0 3px 0 #3c9a2c}
+#panel{position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);width:min(780px,95vw);max-height:94vh;overflow:auto;background:#0b2e4ff2;border:4px solid #ffd23f;border-radius:20px;padding:18px 22px;box-shadow:0 10px 60px #000a}
+#panel.hide{display:none}h1{margin:0 0 2px;font-size:26px}.sub{margin:0 0 12px;opacity:.85}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+#panel input[type=text],#panel input:not([type]){flex:1;min-width:200px;font:600 16px inherit;padding:9px 12px;border-radius:10px;border:2px solid #3fc1ff;background:#fff;color:#12304a}
+#panel input[type=number]{width:64px;padding:6px;border-radius:8px;border:2px solid #3fc1ff;font:700 15px inherit}
+#msg{min-height:20px;font-weight:700;color:#9dffa0}#msg.err{color:#ffb0a8}
+#list{display:flex;flex-wrap:wrap;gap:6px;max-height:210px;overflow:auto;padding:8px;background:#0006;border-radius:12px;min-height:50px}
+.chip{background:#fff;color:#12304a;border-radius:14px;padding:3px 6px 3px 12px;font-weight:700;font-size:14px;display:flex;gap:6px;align-items:center}
+.chip b{cursor:pointer;background:#ff6b5e;color:#fff;border-radius:50%;width:20px;height:20px;text-align:center;line-height:20px}
+.big{width:100%;font-size:20px;padding:14px;margin-top:6px}
+</style></head><body>
+<div id="wrap"><canvas id="cv"></canvas></div>
+<div id="prog"><div><i></i><span>1 · Lốc xoáy</span></div><div><i></i><span>2 · Rồng lửa</span></div><div><i></i><span>3 · Đảo hoang</span></div></div>
+<div id="left"></div>
+<div id="bar">
+<button id="bGo">▶ BẮT ĐẦU PHIÊU LƯU</button><button id="bPause" disabled>⏸ TẠM DỪNG</button><button id="bResume" disabled>⏯ TIẾP TỤC</button><button id="bAgain" class="blue" disabled>🔄 CHƠI LẠI</button>
+<button id="bFull" class="blue">⛶ TOÀN MÀN HÌNH</button><button id="bSnd" class="on">🔊 ÂM THANH: BẬT</button><button id="bVoice" class="on">🗣 GIỌNG ĐỌC: BẬT</button><button id="bNoRep">🔁 KHÔNG LẶP LẠI: TẮT</button><button id="bList" class="blue">📋 QUẢN LÝ DANH SÁCH</button>
+</div>
+<div id="panel">
+<h1>🌀 Phiêu lưu chong chóng tre</h1><p class="sub">Nhập danh sách học sinh, rồi bấm Bắt đầu phiêu lưu.</p>
+<div class="row"><input id="nm" placeholder="Nhập tên học sinh rồi nhấn Enter" maxlength="40"><button id="add">THÊM HỌC SINH</button></div>
+<div class="row"><label class="b">📂 TẢI FILE EXCEL (.xlsx, .xls)<input id="file" type="file" accept=".xlsx,.xls,.csv,.txt" hidden></label><button id="sample" class="blue">TẢI FILE EXCEL MẪU</button><button id="clr" class="red">XÓA TOÀN BỘ</button></div>
+<div id="msg"></div><div id="cnt" style="font-weight:800;margin:4px 0"></div><div id="list"></div>
+<div class="row">Loại ở giai đoạn 1: <input id="p1" type="number" value="45" min="0" max="90">% &nbsp; Loại ở giai đoạn 2: <input id="p2" type="number" value="50" min="0" max="90">% <button id="rst" class="blue">Xóa lịch sử đã gọi</button></div>
+<button id="go" class="big">▶ BẮT ĐẦU PHIÊU LƯU</button>
+</div>
+<script>
+const $=id=>document.getElementById(id),W=1600,H=900,T2=19,T3=37;
+const S={names:[],noRep:false,snd:true,voice:true,hist:[]};
+try{S.names=JSON.parse(localStorage.getItem('tn')||'[]');S.hist=JSON.parse(localStorage.getItem('th')||'[]')}catch(e){}
+const store=()=>{try{localStorage.setItem('tn',JSON.stringify(S.names));localStorage.setItem('th',JSON.stringify(S.hist))}catch(e){}};
+const cv=$('cv'),ctx=cv.getContext('2d');let K=1,G=null;
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),lr=(a,b,u)=>a+(b-a)*u,sm=u=>{u=cl(u,0,1);return u*u*(3-2*u)},rnd=(a,b)=>a+Math.random()*(b-a);
+const mx=(a,b,u)=>`rgb(${a.map((v,i)=>v+(b[i]-v)*u|0)})`;
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function resize(){const k=Math.min(innerWidth/W,innerHeight/H),d=devicePixelRatio||1;cv.style.width=W*k+'px';cv.style.height=H*k+'px';cv.width=W*k*d;cv.height=H*k*d;K=k*d}
+addEventListener('resize',resize);resize();
+/* ---------- Âm thanh ---------- */
+let AC,mg,wind,rain,nb,bn=0,bi=0;
+function ainit(){if(AC){AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+mg=AC.createGain();mg.connect(AC.destination);nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+const ln=(t,f)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const fl=AC.createBiquadFilter();fl.type=t;fl.frequency.value=f;const g=AC.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(mg);s.start();return g};
+wind=ln('bandpass',450);rain=ln('highpass',3500);vol()}
+const vol=()=>{if(mg)mg.gain.value=S.snd?1:0};
+function tone(f,d,ty='sine',v=.12,w=0,f2){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+w;o.type=ty;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(mg);o.start(t);o.stop(t+d+.05)}
+function burst(d,f,v,ty='lowpass',w=0){if(!AC)return;const s=AC.createBufferSource();s.buffer=nb;const fl=AC.createBiquadFilter();fl.type=ty;fl.frequency.value=f;const g=AC.createGain(),t=AC.currentTime+w;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(mg);s.start(t,Math.random());s.stop(t+d)}
+const thunder=()=>{burst(1.8,260,.9);tone(55,1.2,'sawtooth',.2,0,30)},roar=()=>{tone(180,1.3,'sawtooth',.22,0,60);tone(120,1.3,'square',.1,.05,45);burst(1.1,900,.3)};
+const fanfare=()=>[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,.35,'triangle',.16,i*.16));
+function music(t){if(!AC||!S.snd)return;let sc,step=.22,ty='triangle';
+if(t<7)sc=[392,440,523,587,659,784];else if(t<T2)sc=null;else if(t<T3){sc=[220,262,294,311,330,392];step=.17;ty='sawtooth'}else sc=[523,587,659,784,880,1047];
+while(bn<AC.currentTime+.1){if(bn<AC.currentTime)bn=AC.currentTime;if(sc){const i=(bi*3+(bi>>2))%sc.length;tone(sc[i],.25,ty,ty=='sawtooth'?.04:.08,bn-AC.currentTime);if(bi%4==0)tone(sc[0]/2,.3,'sine',.12,bn-AC.currentTime)}else if(bi%4==0)tone(60,.3,'sine',.12,bn-AC.currentTime);bn+=step;bi++}}
+function speak(x){if(!S.voice||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(x);u.lang='vi-VN';const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
+/* ---------- Dữ liệu trò chơi ---------- */
+function build(pool,play){
+const names=shuf(pool.slice()),n=names.length,p1=cl(+$('p1').value||0,0,90),p2=cl(+$('p2').value||0,0,90);
+const r1=n<=3?n:Math.max(3,n-Math.round(n*p1/100));let fin=Math.max(1,Math.min(4,r1-Math.round(r1*p2/100)));fin=Math.min(fin,r1);
+const cols=Math.ceil(Math.sqrt(Math.max(1,n)*1.8)),rows=Math.max(1,Math.ceil(n/cols)),cw=1440/cols,ch=430/rows,slots=shuf([...Array(cols*rows).keys()]);
+ctx.font='800 20px sans-serif';
+const chars=names.map((nm,i)=>{const s=slots[i],bx=80+cw*((s%cols)+.5)+rnd(-.18,.18)*cw,by=110+ch*((s/cols|0)+.5)+rnd(-.12,.12)*ch;
+const fate=i<n-r1?1:i<n-fin?2:0,fs=cl(cw*.9/(Math.max(4,nm.length)*.62),11,26);
+return{name:nm,bx:cl(bx,70,1530),by,r:cl(Math.min(cw*.28,ch*.2),13,34),fs,hue:rnd(0,360)|0,ph:rnd(0,6.28),fate,kind:i%2,fT:fate==1?0:fate==2?25+rnd(0,8.5):0,ord:0,win:false,lx:0}});
+chars.forEach(c=>{if(c.fate==1)c.fT=7+(1850-c.bx)/195+rnd(-.3,.5)});
+const fins=shuf(chars.filter(c=>c.fate==0)),spots=shuf(fins.map((_,i)=>fins.length>1?760+i*(520/(fins.length-1)):1030));
+fins.forEach((c,i)=>{c.ord=i;c.lx=spots[i]});if(fins.length)fins[fins.length-1].win=true;
+return{chars,fin:fins.length,winner:fins[fins.length-1],t:0,run:play,paused:false,done:false,ann:false,parts:[],fw:[],fb:[],scroll:0,flash:0,bolt:null,ev:{},cam:{x:800,y:450,z:1},
+drops:[...Array(240)].map(()=>({x:rnd(0,W),y:rnd(0,H),v:rnd(800,1100)})),clouds:[...Array(10)].map((_,i)=>({x:i*190,y:rnd(40,380),s:rnd(.6,1.5),sp:rnd(.5,1.2)})),birds:[...Array(6)].map(()=>({x:rnd(0,W),y:rnd(60,300),ph:rnd(0,6)})),fwT:0,lastCnt:-1}}
+const tornX=t=>1850-(t-7)*195;
+function pose(c,t){
+let x=c.bx+Math.sin(t*1.1+c.ph)*16,y=c.by+Math.sin(t*2.1+c.ph)*10,s=1,rot=Math.sin(t*1.6+c.ph)*.07,a=1,pan=0,cs=1;const tn=tornX(t);
+if(t>6&&t<18.8&&Math.abs(tn-c.bx)<430||t>22&&t<35.5){pan=1;rot+=Math.sin(t*12+c.ph)*.3;x+=Math.sin(t*8+c.ph)*22;y+=Math.sin(t*10+c.ph)*16}
+if(c.fate==1&&t>=c.fT){const p=(t-c.fT)/2.4;if(p>=1)return null;const q=p*14+c.ph;x=tn+(x-tn)*(1-p)+Math.cos(q)*70*p;y=y-p*330+Math.sin(q)*35*p;rot=p*18;s=1-p*.8;a=1-p*p*.8;pan=1;cs=3;if(!c.sn){c.sn=1;tone(700,.6,'sine',.1,0,200)}}
+if(c.fate==2&&t>=c.fT){const p=(t-c.fT)/2.6;if(p>=1)return null;pan=1;
+if(c.kind==0){x+=p*(c.bx<800?-1:1)*500;y=c.by-Math.pow(p,1.5)*900;rot=p*16;s=1-p*.4;a=1-Math.max(0,p-.7)*3.3;if(!c.sn){c.sn=1;tone(300,.9,'square',.08,0,1200)}}
+else{const fy=700-c.r*1.2,q=Math.min(p/.55,1);y=c.by+(fy-c.by)*q*q;rot=q*5;x+=q*40;if(!c.sn){c.sn=1;tone(900,.8,'sine',.1,0,150)}if(p>.55){a=1-(p-.55)/.45;y=fy+(p-.55)*80;if(!c.sp){c.sp=1;for(let i=0;i<22;i++)G.parts.push({k:'w',x,y:fy,vx:rnd(-160,160),vy:rnd(-420,-120),l:1,m:1,r:rnd(3,7)});burst(.5,1500,.3,'bandpass')}}}}
+if(c.fate==0&&t>=T3){const u=sm((t-T3)/5),L=T3+5+3.4*c.ord,hy=300+Math.sin(t*2+c.ph)*12;x=lr(x,c.lx,u);y=lr(y,hy,u);rot*=.5;pan=0;
+if(t>=L){const q=cl((t-L)/2.3,0,1),ly=695-c.r*1.7;y=lr(hy,ly,sm(q));cs=1-q*.9;if(q>=1){cs=0;rot=0;y=ly-(c.win||t<L+4.5?Math.abs(Math.sin((t-L-2.3)*(c.win?4:5)))*16:0)}}}
+return{x,y,s,rot,a,pan,cs}}
+/* ---------- Vẽ nhân vật ---------- */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+function drawChar(c,p,t){const u=c.r/20*p.s;ctx.save();ctx.globalAlpha=p.a;ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.scale(u,u);
+const fl=Math.sin(t*9+c.ph)*(p.pan?10:3);ctx.strokeStyle='#2b2b2b';ctx.lineWidth=4;ctx.lineCap='round';
+ctx.beginPath();ctx.moveTo(-10,24);ctx.lineTo(-14,38+fl*.3);ctx.moveTo(10,24);ctx.lineTo(14,38-fl*.3);ctx.stroke();
+ctx.fillStyle=`hsl(${c.hue},75%,45%)`;ctx.beginPath();ctx.ellipse(0,26,13,12,0,0,6.3);ctx.fill();
+ctx.strokeStyle=`hsl(${c.hue},75%,45%)`;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-12,22);ctx.lineTo(-24,14+fl);ctx.moveTo(12,22);ctx.lineTo(24,14-fl);ctx.stroke();
+ctx.strokeStyle='#8a5a2b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(0,-30);ctx.stroke();
+const ang=t*(p.cs==0?0:12*p.cs)+c.ph;ctx.fillStyle='#ff4d4d';ctx.beginPath();ctx.ellipse(0,-32,4+24*Math.abs(Math.cos(ang)),4.5,0,0,6.3);ctx.fill();ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.ellipse(0,-32,3+10*Math.abs(Math.cos(ang)),3,0,0,6.3);ctx.fill();
+ctx.fillStyle=`hsl(${c.hue},80%,58%)`;ctx.beginPath();ctx.moveTo(-18,-8);ctx.lineTo(-14,-26);ctx.lineTo(-4,-17);ctx.moveTo(18,-8);ctx.lineTo(14,-26);ctx.lineTo(4,-17);ctx.fill();
+ctx.beginPath();ctx.arc(0,0,20,0,6.3);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(0,4,15,13,0,0,6.3);ctx.fill();
+const er=p.pan?6.5:5;ctx.fillStyle='#fff';ctx.strokeStyle='#222';ctx.lineWidth=1.6;for(const ex of[-6,6]){ctx.beginPath();ctx.ellipse(ex,-3,er,er+1.5,0,0,6.3);ctx.fill();ctx.stroke()}
+ctx.fillStyle='#111';for(const ex of[-6,6]){ctx.beginPath();ctx.arc(ex+(p.pan?Math.sin(t*20)*1.5:1),-2.5,p.pan?1.8:2.6,0,6.3);ctx.fill()}
+ctx.fillStyle='#ff5a5a';ctx.beginPath();ctx.arc(0,3,2.6,0,6.3);ctx.fill();ctx.strokeStyle='#222';ctx.lineWidth=1.4;ctx.beginPath();
+if(p.pan){ctx.ellipse(0,11,4,5.5,0,0,6.3);ctx.fillStyle='#a3203a';ctx.fill()}else ctx.arc(0,6,8,.2,2.9);ctx.stroke();
+ctx.beginPath();ctx.moveTo(-8,4);ctx.lineTo(-17,2);ctx.moveTo(-8,7);ctx.lineTo(-17,9);ctx.moveTo(8,4);ctx.lineTo(17,2);ctx.moveTo(8,7);ctx.lineTo(17,9);ctx.stroke();
+ctx.fillStyle='#ff9bb0aa';ctx.beginPath();ctx.arc(-12,9,3.2,0,6.3);ctx.arc(12,9,3.2,0,6.3);ctx.fill();ctx.restore();
+ctx.save();ctx.globalAlpha=p.a;ctx.font=`800 ${c.fs}px "Trebuchet MS",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+const w=ctx.measureText(c.name).width+16,h=c.fs+9,ly=p.y-c.r*1.95*p.s-h/2-3;ctx.fillStyle='#fffffff2';rr(p.x-w/2,ly-h/2,w,h,h/2);ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=`hsl(${c.hue},80%,45%)`;ctx.stroke();ctx.fillStyle='#16324f';ctx.fillText(c.name,p.x,ly+1);ctx.restore()}
+/* ---------- Cảnh nền ---------- */
+function cloud(x,y,s,col){ctx.fillStyle=col;ctx.beginPath();[[0,0,40],[38,-14,48],[82,0,40],[40,12,44],[-26,12,30],[104,12,30]].forEach(([a,b,r])=>{ctx.moveTo(x+(a+r)*s,y+b*s);ctx.arc(x+a*s,y+b*s,r*s,0,6.3)});ctx.fill()}
+function wave(y0,amp,wl,sp,col,t,sc){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W;x+=20)ctx.lineTo(x,y0+Math.sin((x+sc*sp)/wl+t*sp*.04)*amp);ctx.lineTo(W,H);ctx.fill()}
+function palm(x,y,h,sw,t){ctx.strokeStyle='#8a5a2b';ctx.lineWidth=14;ctx.lineCap='round';const tx=x+sw*8+30,ty=y-h;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+10,y-h*.6,tx,ty);ctx.stroke();ctx.strokeStyle='#2e9b4a';ctx.lineWidth=9;
+for(let i=0;i<7;i++){const a=i/7*6.28+sw*.2,l=70+(i%2)*20;ctx.beginPath();ctx.moveTo(tx,ty);ctx.quadraticCurveTo(tx+Math.cos(a)*l*.6,ty+Math.sin(a)*l*.4-30,tx+Math.cos(a)*l,ty+Math.sin(a)*l*.5+20);ctx.stroke()}}
+function island(t,u){ctx.save();ctx.translate(1050,lr(640,700,u));const s=lr(.25,1,u);ctx.scale(s,s);
+ctx.fillStyle='#4f9a55';ctx.beginPath();ctx.moveTo(-330,-30);ctx.lineTo(-160,-250);ctx.lineTo(-60,-170);ctx.lineTo(10,-240);ctx.lineTo(190,-30);ctx.fill();ctx.fillStyle='#3d7f47';ctx.beginPath();ctx.moveTo(10,-240);ctx.lineTo(190,-30);ctx.lineTo(40,-30);ctx.lineTo(-20,-150);ctx.fill();
+ctx.fillStyle='#f3d98c';ctx.beginPath();ctx.ellipse(0,0,570,100,0,0,6.3);ctx.fill();ctx.fillStyle='#fbebb4';ctx.beginPath();ctx.ellipse(0,-12,520,78,0,0,6.3);ctx.fill();
+palm(-400,-10,210,Math.sin(t*1.5),t);palm(-250,20,170,Math.sin(t*1.3+1),t);palm(420,0,200,Math.sin(t*1.4+2),t);ctx.restore()}
+function dragon(t){if(t<21||t>38)return null;if(t<24)return{x:lr(1900,1180,sm((t-21)/3)),y:230};if(t<35)return{x:1180+Math.cos((t-24)*.7)*220,y:230+Math.sin((t-24)*1.1)*90};return{x:lr(1180+Math.cos(7.7)*220,1950,sm((t-35)/2.5)),y:200}}
+function drawDragon(x,y,t,fire){ctx.save();ctx.translate(x,y);ctx.scale(1.6,1.6);const fl=Math.sin(t*9);
+ctx.strokeStyle='#d6322b';ctx.lineCap='round';ctx.lineWidth=26;ctx.beginPath();ctx.moveTo(60,10);for(let i=1;i<=12;i++)ctx.lineTo(60+i*16,10+Math.sin(t*4-i*.6)*(8+i*2)+i*2);ctx.stroke();
+ctx.fillStyle='#ff8a3d';ctx.beginPath();ctx.moveTo(20,-20);ctx.quadraticCurveTo(80,-130-fl*45,170,-70-fl*60);ctx.quadraticCurveTo(110,-60,100,-20);ctx.fill();
+ctx.fillStyle='#e8423a';ctx.beginPath();ctx.ellipse(30,5,72,42,0,0,6.3);ctx.fill();ctx.fillStyle='#ffd98a';ctx.beginPath();ctx.ellipse(20,24,50,22,0,0,6.3);ctx.fill();
+ctx.fillStyle='#e8423a';ctx.beginPath();ctx.ellipse(-40,-20,22,40,.5,0,6.3);ctx.fill();ctx.beginPath();ctx.arc(-70,-40,38,0,6.3);ctx.fill();ctx.beginPath();ctx.ellipse(-100,-30,30,21,0,0,6.3);ctx.fill();
+ctx.fillStyle='#ffe08a';ctx.beginPath();ctx.moveTo(-60,-70);ctx.lineTo(-40,-110);ctx.lineTo(-45,-65);ctx.moveTo(-80,-72);ctx.lineTo(-90,-110);ctx.lineTo(-62,-68);ctx.fill();
+ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-78,-48,11,0,6.3);ctx.fill();ctx.fillStyle='#ffb800';ctx.shadowColor='#ffd23f';ctx.shadowBlur=14;ctx.beginPath();ctx.arc(-81,-48,6.5,0,6.3);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#222';ctx.beginPath();ctx.arc(-83,-48,3,0,6.3);ctx.fill();
+ctx.fillStyle='#8a1f1a';ctx.beginPath();ctx.arc(-118,-34,3,0,6.3);ctx.fill();ctx.strokeStyle='#8a1f1a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-126,-20);ctx.quadraticCurveTo(-105,-14+(fire?10:0),-80,-22);ctx.stroke();
+ctx.fillStyle='#ff6a3a';ctx.beginPath();ctx.moveTo(10,-25);ctx.quadraticCurveTo(60,-110+fl*50,130,-100+fl*70);ctx.quadraticCurveTo(95,-50,80,-20);ctx.fill();ctx.restore()}
+/* ---------- Vòng lặp ---------- */
+const cards=[[0,'⚡ GIAI ĐOẠN 1','Cơn lốc xoáy kinh hoàng'],[T2,'🔥 GIAI ĐOẠN 2','Rồng lửa xuất hiện'],[T3,'🏝️ GIAI ĐOẠN 3','Đáp xuống đảo hoang']];
+function render(dt){
+ctx.setTransform(K,0,0,K,0,0);const g=G,run=g.run,live=!run||!g.paused;if(run&&live)g.t+=dt;const t=run?g.t:(performance.now()/1000)%6,fd=live?dt:0;
+g.scroll+=fd*70*(1-(run?sm((t-T3)/5):0));
+let d=sm((t-4)/4)*(1-sm((t-15)/4));if(!run)d=0;const orange=run?sm((t-T2-2)/3)*(1-sm((t-35)/2)):0;
+/* camera */
+let tz=1,cx=800,cy=450;const fins=g.chars.filter(c=>c.fate==0);
+if(run)for(const c of fins){const L=T3+5+3.4*c.ord;if(t>L+.8&&t<L+(c.win?9999:3.8)){const p=pose(c,t);if(p){cx=p.x;cy=p.y-(c.win?110:30);tz=c.win?2:1.7}}}
+const cm=g.cam,k=1-Math.exp(-fd*2.5);cm.z+=(tz-cm.z)*k;cm.x+=(cx-cm.x)*k;cm.y+=(cy-cm.y)*k;
+const vx=cl(cm.x,W/2/cm.z,W-W/2/cm.z),vy=cl(cm.y,H/2/cm.z,H-H/2/cm.z);
+ctx.save();ctx.translate(W/2,H/2);ctx.scale(cm.z,cm.z);ctx.translate(-vx,-vy);
+let gr=ctx.createLinearGradient(0,0,0,660);gr.addColorStop(0,mx(mx([70,170,255],[255,150,90],orange*.5).match(/\d+/g).map(Number),[18,22,44],d));gr.addColorStop(1,mx(mx([190,235,255],[255,210,150],orange*.7).match(/\d+/g).map(Number),[60,66,92],d));ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+if(d<.9){ctx.globalAlpha=1-d;ctx.fillStyle='#fff3a0';ctx.shadowColor='#ffe46b';ctx.shadowBlur=60;ctx.beginPath();ctx.arc(230,120,62,0,6.3);ctx.fill();ctx.shadowBlur=0;ctx.globalAlpha=1}
+for(const c of g.clouds){const x=((c.x-g.scroll*c.sp)%(W+500)+W+500)%(W+500)-250;cloud(x,c.y,c.s,mx([255,255,255],[50,54,70],d));if(d>.1)cloud(x+60,c.y+40,c.s*1.1,`rgba(40,44,60,${d*.8})`)}
+if(d<.5||t>T3-2){ctx.strokeStyle='#2b3a55';ctx.lineWidth=3;ctx.lineCap='round';for(const b of g.birds){const x=((b.x-g.scroll*.3*(t>T3?0:1)+W)%(W+200)+W+200)%(W+200)-100,y=b.y+Math.sin(t+b.ph)*10,f=Math.sin(t*9+b.ph)*8;ctx.beginPath();ctx.moveTo(x-14,y-f);ctx.quadraticCurveTo(x-6,y-6,x,y);ctx.quadraticCurveTo(x+6,y-6,x+14,y-f);ctx.stroke()}}
+gr=ctx.createLinearGradient(0,640,0,H);gr.addColorStop(0,mx([60,190,235],[20,40,70],d));gr.addColorStop(1,mx([10,95,160],[8,20,40],d));ctx.fillStyle=gr;ctx.fillRect(0,640,W,H);
+wave(650,6,60,.5,mx([110,215,245],[40,70,100],d),t,g.scroll);wave(672,9,90,.8,mx([60,170,225],[25,50,85],d),t,g.scroll);
+const iu=run?sm((t-T3)/5):0;if(iu>0)island(t,iu);
+wave(740,12,120,1.2,mx([30,140,205],[16,36,70],d)+'',t,g.scroll);wave(820,16,150,1.6,mx([14,105,170],[8,24,50],d),t,g.scroll);
+/* lốc xoáy */
+if(run&&t>6&&t<19){const x=tornX(t),al=sm((t-6)/1.5);ctx.globalAlpha=al;for(let i=0;i<26;i++){const f=i/25,y=700-f*680,sw=Math.sin(t*3+f*6)*34*(1-f*.3),rx=34+f*f*190+f*20;ctx.fillStyle=`rgba(${70+f*40|0},${76+f*40|0},${96+f*40|0},.6)`;ctx.beginPath();ctx.ellipse(x+sw,y,rx,13+f*10,0,0,6.3);ctx.fill();ctx.strokeStyle='rgba(220,230,255,.35)';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x+sw,y,rx*.8,(13+f*10)*.6,0,t*3+f*5,t*3+f*5+3);ctx.stroke()}
+ctx.fillStyle='#e8f0ff';for(let i=0;i<14;i++){const a=t*5+i*.9,f=(i%7)/7;ctx.beginPath();ctx.arc(x+Math.cos(a)*(120+f*140),680-f*600+Math.sin(a)*20,4,0,6.3);ctx.fill()}ctx.globalAlpha=1}
+/* nhân vật */
+let cnt=0;for(const c of g.chars){const p=pose(c,t);if(!p)continue;cnt++;if(p.a>0)drawChar(c,p,t)}
+/* rồng */
+const dr=run?dragon(t):null;if(dr){const fire=t>24&&t<34;drawDragon(dr.x,dr.y,t,fire);const mx0=dr.x-190,my0=dr.y-30;
+if(fire&&live){for(let i=0;i<5;i++)g.parts.push({k:'f',x:mx0,y:my0,vx:-rnd(250,520),vy:rnd(-60,240),l:.9,m:.9,r:rnd(10,22)});if(Math.random()<.5)g.parts.push({k:'s',x:mx0-60,y:my0,vx:-rnd(60,160),vy:-rnd(30,90),l:1.6,m:1.6,r:rnd(14,26)})}
+for(const e of[23.2,28,32.5])if(t>e&&!g.ev[e]){g.ev[e]=1;roar()}
+for(const c of g.chars)if(c.fate==2&&!c.fb&&t>c.fT-.8&&t<c.fT+.5&&live){c.fb=1;g.fb.push({x0:mx0,y0:my0,x1:c.bx,y1:c.by,t0:t});burst(.7,1800,.35,'bandpass')}}
+for(const f of g.fb){const u=(t-f.t0)/.8;if(u>=0&&u<1){const x=lr(f.x0,f.x1,u),y=lr(f.y0,f.y1,u);ctx.fillStyle='#ffdd55';ctx.shadowColor='#ff5a1f';ctx.shadowBlur=30;ctx.beginPath();ctx.arc(x,y,20,0,6.3);ctx.fill();ctx.shadowBlur=0;if(live)g.parts.push({k:'f',x,y,vx:rnd(-40,40),vy:rnd(-40,40),l:.4,m:.4,r:14})}}
+for(let i=g.parts.length-1;i>=0;i--){const q=g.parts[i];q.l-=fd;if(q.l<=0){g.parts.splice(i,1);continue}q.x+=q.vx*fd;q.y+=q.vy*fd;const u=q.l/q.m;
+if(q.k=='w'){q.vy+=900*fd;ctx.fillStyle=`rgba(230,250,255,${u})`}else if(q.k=='s'){ctx.fillStyle=`rgba(90,90,100,${u*.4})`}else ctx.fillStyle=`rgba(255,${60+u*180|0},30,${u*.85})`;
+ctx.beginPath();ctx.arc(q.x,q.y,q.r*(q.k=='s'?2-u:u+.2),0,6.3);ctx.fill()}
+/* mưa, sấm chớp */
+if(d>.03){ctx.strokeStyle=`rgba(200,215,255,${.55*d})`;ctx.lineWidth=2;ctx.beginPath();for(const r of g.drops){r.y+=r.v*fd;r.x-=r.v*.22*fd;if(r.y>H||r.x<0){r.y=-20;r.x=rnd(0,W+300)}ctx.moveTo(r.x,r.y);ctx.lineTo(r.x+6,r.y-24)}ctx.stroke()}
+if(run&&live&&d>.6&&Math.random()<fd*.45){g.flash=1;g.bolt=[];let x=rnd(200,1400),y=0;while(y<620){g.bolt.push([x,y]);x+=rnd(-45,45);y+=rnd(35,70)}setTimeout(thunder,250)}
+if(g.flash>0){ctx.fillStyle=`rgba(255,255,255,${g.flash*.45})`;ctx.fillRect(0,0,W,H);if(g.bolt){ctx.strokeStyle=`rgba(255,250,200,${g.flash})`;ctx.lineWidth=6;ctx.shadowColor='#fff';ctx.shadowBlur=20;ctx.beginPath();g.bolt.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.shadowBlur=0}g.flash-=fd*2.6}
+ctx.restore();
+/* âm thanh nền */
+if(AC&&run&&live){const tw=t>6&&t<19?.5:.03;wind.gain.setTargetAtTime(S.snd?tw+d*.15:0,AC.currentTime,.25);rain.gain.setTargetAtTime(d*.12,AC.currentTime,.25);music(t)}else if(AC){wind.gain.value=0;rain.gain.value=0}
+/* lớp phủ */
+if(!run){ctx.fillStyle='#0004';ctx.fillRect(0,0,W,H);if(!g.chars.length){ctx.fillStyle='#fff';ctx.font='800 44px "Trebuchet MS",sans-serif';ctx.textAlign='center';ctx.fillText('Hãy thêm danh sách học sinh để bắt đầu',W/2,H/2)}}
+if(run){for(const[s,a,b]of cards){const u=(t-s)/3.2;if(u>0&&u<1){const al=Math.sin(u*Math.PI);if(s>0){ctx.fillStyle=`rgba(255,255,255,${Math.max(0,1-(t-s)/.7)*.8})`;ctx.fillRect(0,0,W,H)}
+ctx.globalAlpha=Math.min(1,al*2);ctx.fillStyle='#000a';ctx.fillRect(0,360,W,170);ctx.textAlign='center';ctx.fillStyle='#ffd23f';ctx.font='900 72px "Trebuchet MS",sans-serif';ctx.fillText(a,W/2,435);ctx.fillStyle='#fff';ctx.font='700 40px "Trebuchet MS",sans-serif';ctx.fillText(b,W/2,495);ctx.globalAlpha=1}}
+const w=g.winner;if(w&&!g.ann&&t>T3+5+3.4*w.ord+2.6){g.ann=true;g.done=true;g.annT=t;if(S.noRep){S.hist.push(w.name);store()}fanfare();speak('Chúc mừng '+w.name);ui()}
+if(g.ann){const ta=t-g.annT,al=sm(ta/.8);g.fwT-=fd;if(g.fwT<=0){g.fwT=.45;const bx=rnd(250,1350),by=rnd(120,420),h=rnd(0,360)|0;for(let i=0;i<46;i++){const a=i/46*6.28,v=rnd(150,330);g.fw.push({x:bx,y:by,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1.3,m:1.3,c:h})}burst(.4,2500,.25,'highpass')}
+for(let i=g.fw.length-1;i>=0;i--){const q=g.fw[i];q.l-=fd;if(q.l<=0){g.fw.splice(i,1);continue}q.x+=q.vx*fd;q.y+=q.vy*fd;q.vy+=180*fd;ctx.fillStyle=`hsla(${q.c},100%,65%,${q.l/q.m})`;ctx.beginPath();ctx.arc(q.x,q.y,4,0,6.3);ctx.fill()}
+ctx.globalAlpha=al;ctx.fillStyle='#000b';ctx.fillRect(0,270,W,215);ctx.textAlign='center';ctx.fillStyle='#ffd23f';ctx.shadowColor='#ffb800';ctx.shadowBlur=24;ctx.font='900 40px "Trebuchet MS",sans-serif';ctx.fillText('🎉 CHÚC MỪNG NHÀ PHIÊU LƯU MAY MẮN!',W/2,140);
+ctx.fillStyle='#fff';ctx.shadowBlur=0;ctx.font='800 34px "Trebuchet MS",sans-serif';ctx.fillText('HỌC SINH ĐƯỢC GỌI TÊN:',W/2,325);ctx.font='900 10px sans-serif';let fs=Math.min(150,1400/(Math.max(4,w.name.length)*.62));ctx.font=`900 ${fs}px "Trebuchet MS",sans-serif`;ctx.fillStyle='#ffe66b';ctx.shadowColor='#ff8a00';ctx.shadowBlur=30;ctx.fillText(w.name,W/2,325+fs*.95+10+Math.sin(ta*3)*4);ctx.shadowBlur=0;ctx.globalAlpha=1}}
+if(g.lastCnt!=cnt){g.lastCnt=cnt;$('left').textContent='👥 Còn lại: '+cnt+(run?'':' / học sinh trong danh sách')}
+const P=document.querySelectorAll('#prog i'),w2=g.winner?T3+5+3.4*g.winner.ord+3:T3+5;P[0].style.right=(100-cl(t/T2,0,1)*100*(run?1:0))+'%';P[1].style.right=(100-cl((t-T2)/(T3-T2),0,1)*100*(run?1:0))+'%';P[2].style.right=(100-cl((t-T3)/(w2-T3),0,1)*100*(run?1:0))+'%'}
+let last=performance.now();
+function frame(n){const dt=Math.min(.05,(n-last)/1000);last=n;try{render(dt)}catch(e){console.error(e)}requestAnimationFrame(frame)}
+/* ---------- Giao diện ---------- */
+function idleBuild(){G=build(S.names,false)}
+function ui(){const r=G.run;$('bGo').disabled=r&&!G.done&&!G.paused?true:false;$('bPause').disabled=!r||G.paused||G.done;$('bResume').disabled=!r||!G.paused;$('bAgain').disabled=!r}
+function start(){if(!S.names.length){show(true);msg('Hãy thêm ít nhất 1 học sinh.',1);return}
+let pool=S.names.slice();if(S.noRep){pool=pool.filter(n=>!S.hist.includes(n));if(!pool.length){S.hist=[];store();pool=S.names.slice();msg('Cả lớp đã được gọi — bắt đầu vòng mới.')}}
+ainit();bn=0;bi=0;if(window.speechSynthesis)speechSynthesis.cancel();G=build(pool,true);show(false);ui()}
+function show(v){$('panel').classList.toggle('hide',!v)}
+function msg(t,err){$('msg').textContent=t;$('msg').className=err?'err':''}
+function renderList(){const l=$('list');l.textContent='';S.names.forEach((n,i)=>{const c=document.createElement('span');c.className='chip';c.append(n);const b=document.createElement('b');b.textContent='×';b.title='Xóa';b.onclick=()=>{S.names.splice(i,1);changed()};c.append(b);l.append(c)});$('cnt').textContent='Danh sách: '+S.names.length+' học sinh';
+if(!S.names.length)l.textContent='Chưa có học sinh nào.'}
+function changed(){store();renderList();if(!G||!G.run)idleBuild()}
+function addName(v){v=(v||'').toString().replace(/\s+/g,' ').trim();if(!v)return 0;if(S.names.some(n=>n.toLowerCase()==v.toLowerCase()))return 0;S.names.push(v);return 1}
+$('add').onclick=()=>{const v=$('nm').value;if(addName(v)){msg('Đã thêm: '+v.trim());changed()}else if(v.trim())msg('Tên này đã có trong danh sách.',1);$('nm').value='';$('nm').focus()};
+$('nm').onkeydown=e=>{if(e.key=='Enter')$('add').click()};
+$('clr').onclick=()=>{if(S.names.length&&confirm('Xóa toàn bộ danh sách học sinh?')){S.names=[];msg('Đã xóa toàn bộ danh sách.');changed()}};
+$('rst').onclick=()=>{S.hist=[];store();msg('Đã xóa lịch sử học sinh được gọi.')};
+$('go').onclick=start;$('bGo').onclick=start;$('bAgain').onclick=start;$('bList').onclick=()=>show($('panel').classList.contains('hide'));
+$('bPause').onclick=()=>{G.paused=true;if(AC)AC.suspend();if(window.speechSynthesis)speechSynthesis.pause();ui()};
+$('bResume').onclick=()=>{G.paused=false;if(AC)AC.resume();if(window.speechSynthesis)speechSynthesis.resume();ui()};
+$('bFull').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})};
+$('bSnd').onclick=e=>{S.snd=!S.snd;vol();e.target.textContent='🔊 ÂM THANH: '+(S.snd?'BẬT':'TẮT');e.target.classList.toggle('on',S.snd)};
+$('bVoice').onclick=e=>{S.voice=!S.voice;if(!S.voice&&window.speechSynthesis)speechSynthesis.cancel();e.target.textContent='🗣 GIỌNG ĐỌC: '+(S.voice?'BẬT':'TẮT');e.target.classList.toggle('on',S.voice)};
+$('bNoRep').onclick=e=>{S.noRep=!S.noRep;e.target.textContent='🔁 KHÔNG LẶP LẠI: '+(S.noRep?'BẬT':'TẮT');e.target.classList.toggle('on',S.noRep)};
+let idleT;function wake(){$('bar').classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>{if(G&&G.run&&$('panel').classList.contains('hide'))$('bar').classList.add('idle')},3500)}
+addEventListener('mousemove',wake);addEventListener('keydown',wake);
+/* ---------- Excel: đọc .xlsx không cần thư viện ngoài; .xls dùng SheetJS nếu có mạng ---------- */
+async function readXlsx(buf){const dv=new DataView(buf),u8=new Uint8Array(buf);let e=u8.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw 1;
+const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const F={};
+for(let i=0;i<n;i++){const nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl2=dv.getUint16(p+32,true);F[new TextDecoder().decode(u8.subarray(p+46,p+46+nl))]={m:dv.getUint16(p+10,true),cs:dv.getUint32(p+20,true),lo:dv.getUint32(p+42,true)};p+=46+nl+xl+cl2}
+const get=async nm=>{const f=F[nm];if(!f)return null;const s=f.lo+30+dv.getUint16(f.lo+26,true)+dv.getUint16(f.lo+28,true),d=u8.subarray(s,s+f.cs);if(f.m==0)return new TextDecoder().decode(d);
+const ds=new DecompressionStream('deflate-raw'),w=ds.writable.getWriter();w.write(d);w.close();return new TextDecoder().decode(await new Response(ds.readable).arrayBuffer())};
+const P=x=>new DOMParser().parseFromString(x,'application/xml'),ss=await get('xl/sharedStrings.xml'),sh=[];
+if(ss)P(ss).querySelectorAll('si').forEach(s=>sh.push(s.textContent));
+const key=F['xl/worksheets/sheet1.xml']?'xl/worksheets/sheet1.xml':Object.keys(F).find(k=>/^xl\/worksheets\/[^/]+\.xml$/.test(k));if(!key)throw 1;
+const rows=[];P(await get(key)).querySelectorAll('c').forEach(c=>{const r=c.getAttribute('r')||'',m=r.match(/^A(\d+)$/);if(!m)return;const t=c.getAttribute('t');let v;
+if(t=='s')v=sh[+c.querySelector('v')?.textContent];else if(t=='inlineStr')v=c.textContent;else v=c.querySelector('v')?.textContent;rows.push([+m[1],v])});
+rows.sort((a,b)=>a[0]-b[0]);return rows}
+function loadScript(u){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.append(s)})}
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let rows;
+try{const ext=f.name.split('.').pop().toLowerCase();
+if(ext=='csv'||ext=='txt')rows=(await f.text()).split(/\r?\n/).map((l,i)=>[i+1,l.split(/[,;\t]/)[0].replace(/^"|"$/g,'')]);
+else if(ext=='xlsx'){try{rows=await readXlsx(await f.arrayBuffer())}catch(x){if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const wb=XLSX.read(await f.arrayBuffer());rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1}).map((r,i)=>[i+1,r[0]])}}
+else if(ext=='xls'){if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const wb=XLSX.read(await f.arrayBuffer());rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1}).map((r,i)=>[i+1,r[0]])}
+else throw 0}catch(x){msg('Không đọc được file. Hãy dùng file .xlsx đúng định dạng (tên ở cột A) hoặc tải file mẫu. Với file .xls cần có internet, hoặc lưu lại thành .xlsx.',1);return}
+rows=rows.filter(r=>r[1]!=null&&String(r[1]).trim()!=='');if(rows.length&&rows[0][0]==1&&/(họ|tên|name|danh sách|học sinh|stt)/i.test(String(rows[0][1])))rows.shift();
+let add=0,dup=0;rows.forEach(r=>addName(r[1])?add++:dup++);if(!add&&!dup){msg('File không có tên học sinh nào ở cột A.',1);return}
+msg(`Đã tải lên thành công ${add} học sinh`+(dup?` (bỏ qua ${dup} tên trùng).`:'.'));changed()};
+const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})(),crc=u=>{let c=~0;for(const b of u)c=crcT[(c^b)&255]^(c>>>8);return~c>>>0};
+function zip(files){const te=new TextEncoder(),parts=[],cd=[];let off=0;for(const[n,s]of files){const nm=te.encode(n),d=te.encode(s),c=crc(d);
+const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);parts.push(h.buffer,nm,d);
+const q=new DataView(new ArrayBuffer(46));q.setUint32(0,0x02014b50,true);q.setUint16(4,20,true);q.setUint16(6,20,true);q.setUint32(16,c,true);q.setUint32(20,d.length,true);q.setUint32(24,d.length,true);q.setUint16(28,nm.length,true);q.setUint32(42,off,true);cd.push(q.buffer,nm);off+=30+nm.length+d.length}
+let cs=0;cd.forEach(b=>cs+=b.byteLength);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+return new Blob([...parts,...cd,e.buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+$('sample').onclick=()=>{const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',R='http://schemas.openxmlformats.org/',
+nm=['Họ và tên','Nguyễn Văn An','Trần Thị Bình','Lê Hoàng Cường','Phạm Minh Dũng','Võ Thùy Giang'],
+rows=nm.map((v,i)=>`<row r="${i+1}"><c r="A${i+1}" t="inlineStr"><is><t>${v}</t></is></c></row>`).join('');
+const b=zip([['[Content_Types].xml',X+`<Types xmlns="${R}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+['_rels/.rels',X+`<Relationships xmlns="${R}package/2006/relationships"><Relationship Id="rId1" Type="${R}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+['xl/workbook.xml',X+`<workbook xmlns="${R}spreadsheetml/2006/main" xmlns:r="${R}officeDocument/2006/relationships"><sheets><sheet name="DanhSach" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+['xl/_rels/workbook.xml.rels',X+`<Relationships xmlns="${R}package/2006/relationships"><Relationship Id="rId1" Type="${R}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
+['xl/worksheets/sheet1.xml',X+`<worksheet xmlns="${R}spreadsheetml/2006/main"><sheetData>${rows}</sheetData></worksheet>`]]);
+const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='danh-sach-hoc-sinh-mau.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+renderList();idleBuild();ui();requestAnimationFrame(frame);
+</script></body></html>
